@@ -23,7 +23,7 @@ internal sealed class MacAudioTap : IDisposable
     private const uint DeviceUid = 0x75696420; // 'uid '
     private const uint TapFormat = 0x74666D74; // 'tfmt'
     private const uint FormatLinearPcm = 0x6C70636D; // 'lpcm'
-    private const uint FlagIsFloat = 1, FlagIsNonInterleaved = 1u << 5;
+    private const uint FlagIsFloat = 1;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Address { public uint Selector, Scope, Element; }
@@ -71,7 +71,6 @@ internal sealed class MacAudioTap : IDisposable
 
     public double SampleRate { get; private set; }
     public int Channels { get; private set; }
-    private bool _nonInterleaved;
 
     private MacAudioTap(Action<float[], int> onSamples)
     {
@@ -172,7 +171,7 @@ internal sealed class MacAudioTap : IDisposable
                 throw new NotSupportedException($"the tap's format is not 32-bit float (flags {asbd.FormatFlags}, {asbd.BitsPerChannel} bits)");
             SampleRate = asbd.SampleRate > 0 ? asbd.SampleRate : 48000;
             Channels = (int)Math.Max(1, asbd.ChannelsPerFrame);
-            _nonInterleaved = (asbd.FormatFlags & FlagIsNonInterleaved) != 0;
+            // interleaved or one buffer per channel: MonoFrom reads both from the buffer list itself
 
             // a private aggregate device clocked by the default output, with the tap as its input
             var aggregate = Dictionary(
