@@ -2559,7 +2559,11 @@ async function loadMacCalendars(ask) {
   macCalBusy = true; renderMacCalendars();
   try {
     const r = ask === undefined ? await fetch('/api/mac-calendars') : await fetch('/api/mac-calendars/read?ask=' + (ask ? 'true' : 'false'), { method: 'POST' });
-    macCal = await r.json();
+    const d = r.ok ? await r.json() : null;
+    // an agent without this endpoint (or the web demo) answers something else: show it as not available
+    macCal = d && typeof d.status === 'string'
+      ? { ...d, calendars: Array.isArray(d.calendars) ? d.calendars : [], events: +d.events || 0 }
+      : { status: 'missing', calendars: [], events: 0 };
   } catch { macCal = { status: 'error', error: tc('The agent did not answer'), calendars: [], events: 0 }; }
   macCalBusy = false; renderMacCalendars();
 }
