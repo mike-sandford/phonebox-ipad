@@ -34,6 +34,14 @@ Debugging the panel: Safari on the Mac › Develop › (the iPad) › PhoneBox (
 * **Dictation** uses Apple's speech recognition. The first tap asks for Speech Recognition and the microphone; if you
   refused, turn them on in Settings › Apps › PhoneBox. "On this device only" works where the iPad's language supports
   it (otherwise the widget says so).
+* **Agenda and Next up** read the Mac's own calendars (everything in the Calendar app: iCloud, Microsoft 365 /
+  Exchange, Google…) through `PhoneBoxCalendar.app`, a small helper that `install-agent.sh` builds next to the agent
+  (source in `mac-calendar/`; needs the Xcode command line tools). After the first install open the agent's
+  Settings › General › Calendars, click **Allow access…** and allow *PhoneBox Calendar* when macOS asks, then untick
+  the calendars the widgets should leave out (All / None per account) and Save. Outlook calendars show once the
+  Microsoft 365 or Exchange account is added in System Settings › Internet Accounts with Calendars on; the new
+  Outlook app keeps its calendars to itself. The helper is only rebuilt when its source changes, so the permission
+  stays across agent installs. Pasted ICS links still work alongside.
 * The screen stays on while the panel is in front. For a kiosk, supervise the iPad with Apple Configurator and turn on
   Single App Mode (supervising erases the iPad), or use Guided Access (Settings › Accessibility) without supervising.
 
