@@ -65,7 +65,7 @@ public sealed partial class LyricsService : IDisposable
         if (media is null || string.IsNullOrWhiteSpace(media.Title)) return new LyricsResult("idle");
         var (title, artist) = CleanQuery(media.Title, media.Artist);
         if (title.Length == 0) return new LyricsResult("idle");
-        var album = media.Album?.Trim() ?? "";
+        var album = CleanAlbum(media.Album);
         var seconds = media.DurMs > 0 ? (int)Math.Round(media.DurMs / 1000.0) : 0;
         var key = string.Join('\n', artist, title, album, seconds).ToLowerInvariant();
         Task<LyricsResult> task;
@@ -318,6 +318,15 @@ public sealed partial class LyricsService : IDisposable
         }
         return (Spaces().Replace(t, " ").Trim(), Spaces().Replace(a, " ").Trim());
     }
+
+    /// <summary>
+    /// An album name as a lyrics database knows it: Apple Music adds " - Single" or " - EP" to the album of a single or an
+    /// EP ("Song - Single"), which no LRCLIB record carries, so the exact lookup by album would always miss.
+    /// </summary>
+    internal static string CleanAlbum(string? album) => ReleaseKind().Replace(album?.Trim() ?? "", "").Trim();
+
+    [GeneratedRegex(@"\s+-\s+(?:Single|EP)$", RegexOptions.IgnoreCase)]
+    private static partial Regex ReleaseKind();
 
     [GeneratedRegex(@"\s*[\(\[](?:official|lyric|lyrics|audio|video|hd|hq|4k|visualizer|visualiser|music video|clip officiel|videoclip|mv)[^\)\]]*[\)\]]", RegexOptions.IgnoreCase)]
     private static partial Regex Extras();

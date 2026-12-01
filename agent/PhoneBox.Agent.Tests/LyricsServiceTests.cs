@@ -244,6 +244,16 @@ public sealed class LyricsServiceTests : IDisposable
         Assert.Equal(expectedArtist, a);
     }
 
+    [Theory]
+    [InlineData("Song - Single", "Song")]
+    [InlineData("Five Songs - EP", "Five Songs")]
+    [InlineData("  Album  ", "Album")]
+    [InlineData("Greatest Hits - Remastered", "Greatest Hits - Remastered")]
+    [InlineData("Singles", "Singles")]
+    [InlineData(null, "")]
+    public void AppleMusicReleaseKindIsDroppedFromTheAlbum(string? album, string expected) =>
+        Assert.Equal(expected, LyricsService.CleanAlbum(album));
+
     [Fact]
     public async Task EachWidgetDecidesForItself()
     {

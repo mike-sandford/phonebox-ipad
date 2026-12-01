@@ -61,7 +61,7 @@ test('spectrum bars say when the computer cannot capture its sound', async ({ pa
     });
   });
   await show(page);
-  await expect(page.locator('.w-spectrum .spec-msg')).toHaveText('Can’t capture PC audio (Windows only)', { timeout: 6000 });
+  await expect(page.locator('.w-spectrum .spec-msg')).toHaveText('Can’t capture PC audio (Windows, or a Mac on macOS 14.2+)', { timeout: 6000 });
 });
 
 // The agent captures audio only while a panel asks; a widget that is mounted but not showing must not ask.
