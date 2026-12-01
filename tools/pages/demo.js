@@ -128,7 +128,7 @@
   function publicConfig(c) {
     const options = (w) => w.type === 'command' ? Object.fromEntries(Object.entries(w.options || {}).filter(([k]) => k === 'title' || k === 'interval')) : w.options ?? null;
     return {
-      weather: c.weather, codexBar: c.codexBar, night: c.night, display: c.display,
+      weather: c.weather, station: c.ambientWeather?.enabled === true, codexBar: c.codexBar, night: c.night, display: c.display,
       // homePage: the agent sends a device's own home page (Settings › Phones); the demo has no devices, so a config
       // that sets it stands in for one (see device-panel.spec.js)
       homePage: c.homePage ?? null,
@@ -674,6 +674,13 @@
           people: lounge ? [{ id: '4', name: 'Grace', muted: false, deafened: false }, { id: '5', name: 'Alan', muted: true, deafened: false }] : null },
           { id: 'c2', name: 'Stand-up', guild: 'Work', guildId: 'g2' }],
         notifications: [{ ts: dc.noteAt, title: 'Ada', body: 'are you joining?' }] } });
+    }
+    // Ambient Weather station: a made-up reading (the agent holds the keys and asks Ambient; the demo has none)
+    if (path === '/api/weather/station') {
+      const c = await config();
+      return json(c.ambientWeather?.enabled !== true ? { enabled: false } : { enabled: true, error: null, reading: {
+        name: 'Backyard', time: Date.now() - 60_000, tempC: 21.4, feelsC: 20.6, dewC: 12.1, humidity: 58, windKph: 11.3, gustKph: 19.3,
+        windDir: 225, rainRateMm: 0, rainDayMm: 3.3, pressureHpa: 1016.2, uv: 3, solar: 412, indoorC: 22.2, indoorHumidity: 41 } });
     }
     if (path === '/api/steam') return json({ enabled: true, snapshot: {
       connected: true, error: null, totalFriends: 2, onlineCount: 1, updated: now(),

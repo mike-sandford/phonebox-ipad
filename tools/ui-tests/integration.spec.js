@@ -400,6 +400,37 @@ test('a weather fetch that fails shows "Weather unavailable"', async ({ page }) 
   expect(await page.evaluate(() => localStorage.getItem('wx'))).toBeNull();
 });
 
+// An Ambient Weather station: its temperature and feels like replace the forecast's, and the Weather widget adds a line
+// with humidity, wind and the day's rain, in the configured unit system.
+test('an Ambient Weather station supplies the current conditions', async ({ page }) => {
+  const forecast = { current: { temperature_2m: 31, apparent_temperature: 33, weather_code: 0, is_day: 1 },
+    daily: { temperature_2m_max: [32], temperature_2m_min: [18] }, hourly: {} };
+  await page.route('https://api.open-meteo.com/**', (route) => route.fulfill({ json: forecast }));
+  await layout(page, [widget('weather')], { weather: { city: 'Alpha', lat: 10, lon: 10 }, ambientWeather: { enabled: true } });
+  await expect(page.locator('.wx-temp')).toHaveText('21°');
+  await expect(page.locator('.wx-range')).toHaveText('↑32° ↓18° · Feels like 21°');
+  await expect(page.locator('.wx-station')).toHaveText('💧 58% · 💨 11 (19) km/h SW · 🌧 3.3 mm');
+
+  await page.evaluate(async () => {
+    const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+    localStorage.setItem('pb-demo-config', JSON.stringify({ ...c, weather: { ...c.weather, unit: 'fahrenheit' } }));
+    const m = await import('./main.js');
+    await m.loadConfig();
+  });
+  await expect(page.locator('.wx-temp')).toHaveText('71°');
+  await expect(page.locator('.wx-station')).toHaveText('💧 58% · 💨 7 (12) mph SW · 🌧 0.13 in');
+
+  // the station turned off in the settings: back to the forecast, without the station line
+  await page.evaluate(async () => {
+    const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+    localStorage.setItem('pb-demo-config', JSON.stringify({ ...c, ambientWeather: { enabled: false } }));
+    const m = await import('./main.js');
+    await m.loadConfig();
+  });
+  await expect(page.locator('.wx-temp')).toHaveText('88°');
+  await expect(page.locator('.wx-station')).toBeHidden();
+});
+
 // After a location change whose fetch fails, the panel must not show the previous city's forecast under the new name.
 test('a new weather location never shows the previous place\'s forecast', async ({ page }) => {
   const forecast = { current: { temperature_2m: 31, apparent_temperature: 31, weather_code: 0, is_day: 1 }, daily: {}, hourly: {} };

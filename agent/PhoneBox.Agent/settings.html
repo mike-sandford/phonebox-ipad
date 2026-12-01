@@ -606,6 +606,18 @@ nav a.on::before { color: var(--accent); }
       </div>
 
       <div class="card">
+        <h3 data-i18n="s.station.title">Ambient Weather station</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="ambientWeather.enabled" aria-labelledby="stationEnabledLabel"><span></span></label> <span id="stationEnabledLabel" data-i18n="s.station.enable">Use my Ambient Weather station for the current conditions</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.station.hint">Create both keys at ambientweather.net › Account › API Keys. The weather widgets then show the station's temperature, feels like, humidity, wind and rain; the forecast still comes from Open-Meteo. The keys stay on this computer, and it asks Ambient at most once a minute while a weather widget is on screen.</p>
+        <div class="grid2">
+          <div class="field"><label for="stationApiKey" data-i18n="s.station.apiKey">API key</label><input id="stationApiKey" type="password" data-bind="ambientWeather.apiKey" autocomplete="off" spellcheck="false"></div>
+          <div class="field"><label for="stationAppKey" data-i18n="s.station.appKey">Application key</label><input id="stationAppKey" type="password" data-bind="ambientWeather.applicationKey" autocomplete="off" spellcheck="false"></div>
+          <div class="field"><label for="stationMac" data-i18n="s.station.mac">Station MAC address (only with several stations)</label><input id="stationMac" type="text" data-bind="ambientWeather.mac" autocomplete="off" spellcheck="false" placeholder="00:0E:C6:00:00:00"></div>
+        </div>
+        <div class="row"><button class="btn sm" id="stationTest" data-i18n="s.test">Test</button><span class="hint" id="stationState"></span></div>
+      </div>
+
+      <div class="card">
         <h3 data-i18n="s.ping.title">Ping</h3>
         <div class="field"><label data-i18n="s.ping.label">Host pinged every 5 seconds for the ping metric and the "ping high" rule (empty = off)</label>
           <input type="text" data-bind="ping.host" placeholder="off" spellcheck="false" autocomplete="off"></div>
@@ -2604,6 +2616,13 @@ $('photosImmichLoad').onclick = async () => {
   }
   finally { clearTimeout(timer); }
 };
+$('stationTest').onclick = async () => {
+  $('stationState').textContent = 'checking…';
+  try {
+    const r = await (await fetch('/api/weather/station/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg.ambientWeather || {}) })).json();
+    $('stationState').textContent = r.result;
+  } catch (_) { $('stationState').textContent = 'Could not check'; }
+};
 $('haTest').onclick = async () => {
   $('haState').textContent = 'checking…';
   try {
@@ -4074,7 +4093,7 @@ async function loadInfo() {
 // The form reads every section it binds and renders, so a config without one — an older export, or a
 // hand-trimmed paste in Apply JSON — gets the same defaults a fresh load does before anything renders.
 function fillDefaults() {
-  cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'ersinkoc/phonebox' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false };
+  cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, ...cfg.night }; cfg.weather ??= {}; cfg.ambientWeather ??= { enabled: false }; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'ersinkoc/phonebox' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false };
   cfg.codexBar ??= { providers: ['claude', 'codex', 'antigravity', 'grok'], rotate: true, pageSize: 2, rotateInterval: 8 };
   for (const [k, v] of Object.entries({ language: 'auto', hour12: false, idleReturnSec: 90, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30, keepAwake: true, openOnConnect: true,
     showSeconds: true, weekStart: 'monday', vibrate: true, finishToast: true, finishSound: false, finishSoundVolume: 70, volumeKeys: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;

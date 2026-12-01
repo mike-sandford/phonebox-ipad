@@ -131,7 +131,7 @@ const evOffer = (e) => {          // one event from the stream or a state answer
 export let pushVersion = null;
 
 /** Latest data from the agent and the web; widgets read from here. */
-export const D = { state: null, quotas: null, work: null, procs: null, push: {}, weather: null, calendar: null, notes: store.get('notes', []) };
+export const D = { state: null, quotas: null, work: null, procs: null, push: {}, weather: null, station: null, calendar: null, notes: store.get('notes', []) };
 
 export const HIST = 90;
 export const hist = { cpu: [], gpu: [], ram: [], vram: [], down: [], up: [], ping: [], gputemp: [], cputemp: [], hotspot: [], gpupower: [], gpuclock: [], cpupower: [] };
@@ -716,10 +716,50 @@ export async function loadWeather(force = false) {
   }
 }
 
+// ---------------------------------------------------------------- Ambient Weather station (through the agent)
+// The agent holds the keys and asks Ambient at most once a minute; the panel only gets the reading. Its temperature and
+// "feels like" replace the forecast's current values, and the Weather widget adds a line with humidity, wind and rain.
+let stationAt = 0;
+export async function loadStation() {
+  if (!cfg.station) { if (D.station) { D.station = null; emit('weather'); } return; }
+  if (!anyNeeds('weather') || Date.now() - stationAt < 55_000) return;
+  stationAt = Date.now();
+  try {
+    const r = await api('/weather/station', 'GET', 12_000);
+    const next = r?.enabled && r.reading ? r.reading : null;
+    if (JSON.stringify(next) !== JSON.stringify(D.station)) { D.station = next; emit('weather'); }
+  } catch (_) {}
+}
+/** The station's reading while it is recent (half an hour), else null: an old reading must not pose as "now". */
+export const stationNow = () => (cfg.station && D.station && Date.now() - D.station.time < 30 * 60_000 ? D.station : null);
+const imperial = () => cfg.weather?.unit === 'fahrenheit';
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+/** "💧 61% · 💨 10 mph W (gust 15) · 🌧 0.12 in" in the configured unit system; null without a recent reading. */
+export function stationLine() {
+  const s = stationNow();
+  if (!s) return null;
+  const parts = [];
+  if (s.humidity != null) parts.push(`💧 ${Math.round(s.humidity)}%`);
+  if (s.windKph != null) {
+    const sp = (v) => Math.round(imperial() ? v / 1.609344 : v);
+    const dir = s.windDir != null && s.windKph > 0 ? ' ' + COMPASS[Math.round(s.windDir / 45) % 8] : '';
+    const gust = s.gustKph != null && s.gustKph > s.windKph ? ` (${sp(s.gustKph)})` : '';
+    parts.push(`💨 ${sp(s.windKph)}${gust} ${imperial() ? 'mph' : 'km/h'}${dir}`);
+  }
+  if (s.rainDayMm) parts.push(imperial() ? `🌧 ${(s.rainDayMm / 25.4).toFixed(2)} in` : `🌧 ${s.rainDayMm.toFixed(1)} mm`);
+  return parts.join(' · ');
+}
+
 export function wxLines() {
-  const w = D.weather;
+  const w = D.weather, st = stationNow();
+  if ((!w || !w.current) && st?.tempC != null) {
+    // the forecast is out but the station is not: its temperature, without a condition
+    return { icon: '🌡️', temp: wxDeg(st.tempC) + '°', desc: st.name, range: st.feelsC != null ? t('wx.feelsLike', { deg: wxDeg(st.feelsC) }) : '' };
+  }
   if (!w || !w.current) return null;
-  const c = w.current, d = w.daily || {};
+  const c = { ...w.current }, d = w.daily || {};
+  if (st?.tempC != null) c.temperature_2m = st.tempC;
+  if (st?.feelsC != null) c.apparent_temperature = st.feelsC;
   const desc = wxText(c.weather_code);
   const hi = d.temperature_2m_max ? wxDeg(d.temperature_2m_max[0]) : null;
   const lo = d.temperature_2m_min ? wxDeg(d.temperature_2m_min[0]) : null;
@@ -739,9 +779,13 @@ export function wxLines() {
 
 export function wxBlock() {
   const e = h('div', 'wx', h('span', 'wx-icon', '·'), h('span', 'wx-temp', '--°'),
-    h('div', 'wx-meta', h('span', 'wx-desc', t('w.loading')), h('span', 'wx-range muted')));
+    h('div', 'wx-meta', h('span', 'wx-desc', t('w.loading')), h('span', 'wx-range muted'), h('span', 'wx-station muted')));
   e.update = () => {
     const l = wxLines();
+    const sl = stationLine();
+    const se = e.querySelector('.wx-station');
+    se.textContent = sl || '';
+    se.hidden = !sl;
     if (!l) {
       // no forecast: clear the last one too, so an old temperature never sits next to the new message
       e.querySelector('.wx-icon').textContent = '·';
@@ -2583,6 +2627,7 @@ export async function loadConfig() {
         applyDisplay();
       }
       loadWeather();
+      loadStation();
     }
   } catch (_) {}
 }
@@ -2821,6 +2866,7 @@ applyDisplay();
 tick();
 loadWeather();
 setInterval(loadWeather, 15 * 60_000);
+setInterval(() => { if (online && !idle()) loadStation(); }, 60_000);
 setInterval(() => { if (!nightOn && !idle()) { emit('fast'); beat(); } }, 250);
 setInterval(() => { if (online && !idle() && anyNeeds('quotas')) loadQuotas(); }, 30_000);
 setInterval(() => { if (online && !idle() && anyNeeds('calendar')) loadCalendar(); }, 120_000);
