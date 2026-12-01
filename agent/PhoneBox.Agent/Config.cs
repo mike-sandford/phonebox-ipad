@@ -17,6 +17,8 @@ public sealed class AgentConfig
         && !IgnoredDeviceSerials.Contains(serial, StringComparer.Ordinal);
     public string? AdbPath { get; set; }
     public WeatherConfig Weather { get; set; } = new();
+    /// <summary>A personal Ambient Weather station for the current conditions (the keys never go to the phone).</summary>
+    public AmbientWeatherConfig AmbientWeather { get; set; } = new();
     public PingConfig Ping { get; set; } = new();
     public NightConfig Night { get; set; } = new();
     public DisplayConfig Display { get; set; } = new();
@@ -85,6 +87,8 @@ public sealed class AgentConfig
         long? wallpaperRev = null, bool standbyForPhone = false, bool standbyOwnScreen = false) => new
     {
         weather = Weather,
+        // an Ambient Weather station is set up: the panel asks /api/weather/station for the current conditions
+        station = AmbientWeather.Ready,
         codexBar = CodexBar,
         night = Night,
         // standbyOwnScreen: the iPad app runs standby itself (it only darkens its own screen), with no adb behind it
@@ -168,6 +172,20 @@ public sealed class WeatherConfig
     /// </summary>
     [JsonConverter(typeof(WeatherModelJsonConverter))]
     public string Model { get; set; } = "";
+}
+
+public sealed class AmbientWeatherConfig
+{
+    public bool Enabled { get; set; }
+    /// <summary>The account's API key (ambientweather.net › Account › API Keys).</summary>
+    public string? ApiKey { get; set; }
+    /// <summary>The developer application key, created on the same page.</summary>
+    public string? ApplicationKey { get; set; }
+    /// <summary>The station's MAC address when the account has several; empty = the first station.</summary>
+    public string? Mac { get; set; }
+
+    [JsonIgnore]
+    public bool Ready => Enabled && !string.IsNullOrEmpty(ApiKey) && !string.IsNullOrEmpty(ApplicationKey);
 }
 
 public sealed class PingConfig
@@ -672,6 +690,16 @@ public sealed partial class ConfigStore(string path)
         return true;
     }
 
+    /// <summary>The Ambient Weather keys, redacted like Steam's: kept when a client sends them back as missing or null.</summary>
+    internal static bool PreserveAmbientWeatherKeys(AgentConfig? proposed, AmbientWeatherConfig stored)
+    {
+        if (proposed?.AmbientWeather is not { } a) return false;
+        var kept = false;
+        if (a.ApiKey is null && stored.ApiKey is not null) { a.ApiKey = stored.ApiKey; kept = true; }
+        if (a.ApplicationKey is null && stored.ApplicationKey is not null) { a.ApplicationKey = stored.ApplicationKey; kept = true; }
+        return kept;
+    }
+
     private readonly Lock _lock = new();
     private AgentConfig _config = Normalize(new AgentConfig());
     private DateTime _stamp = DateTime.MinValue;
@@ -965,6 +993,10 @@ public sealed partial class ConfigStore(string path)
         c.Discord ??= new();
         c.Discord.ClientId = string.IsNullOrWhiteSpace(c.Discord.ClientId) ? null : c.Discord.ClientId.Trim();
         c.Discord.ClientSecret = string.IsNullOrWhiteSpace(c.Discord.ClientSecret) ? null : c.Discord.ClientSecret.Trim();
+        c.AmbientWeather ??= new();
+        c.AmbientWeather.ApiKey = string.IsNullOrWhiteSpace(c.AmbientWeather.ApiKey) ? null : c.AmbientWeather.ApiKey.Trim();
+        c.AmbientWeather.ApplicationKey = string.IsNullOrWhiteSpace(c.AmbientWeather.ApplicationKey) ? null : c.AmbientWeather.ApplicationKey.Trim();
+        c.AmbientWeather.Mac = string.IsNullOrWhiteSpace(c.AmbientWeather.Mac) ? null : c.AmbientWeather.Mac.Trim();
         c.Steam ??= new();
         c.Steam.SteamId = string.IsNullOrWhiteSpace(c.Steam.SteamId) ? null : c.Steam.SteamId.Trim();
         c.Steam.ApiKey = string.IsNullOrWhiteSpace(c.Steam.ApiKey) ? null : c.Steam.ApiKey.Trim();

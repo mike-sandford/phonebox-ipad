@@ -86,6 +86,7 @@ builder.Services.AddSingleton<PushStore>();
 builder.Services.AddSingleton<CommandRunner>();
 builder.Services.AddSingleton<ApprovalStore>();
 builder.Services.AddSingleton<HomeAssistant>();
+builder.Services.AddSingleton<AmbientWeather>();
 builder.Services.AddSingleton<AppConsole>();
 builder.Services.AddSingleton<Dictation>();
 builder.Services.AddSingleton<SpectrumAnalyzer>();
@@ -433,6 +434,7 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     {
         var publicConfig = JsonSerializer.SerializeToNode(config, ConfigStore.WriteOpts)?.AsObject();
         if (publicConfig?["steam"] is JsonObject steam) steam.Remove("apiKey");
+        if (publicConfig?["ambientWeather"] is JsonObject ambient) { ambient.Remove("apiKey"); ambient.Remove("applicationKey"); }
         json = publicConfig?.ToJsonString(ConfigStore.WriteOpts) ?? json;
     }
     res.Headers["X-Config-Version"] = cfg.Version.ToString();
@@ -455,6 +457,8 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     // /api/settings redacts Steam's key for callers that are not the same-origin desktop page.
     // Keep the configured secret if that redacted (or older) client sends it back as missing/null.
     if (ConfigStore.PreserveSteamApiKey(proposed, cfg.Get().Steam.ApiKey))
+        body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
+    if (ConfigStore.PreserveAmbientWeatherKeys(proposed, cfg.Get().AmbientWeather))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     if (proposed?.Steam is { } steam)
     {
@@ -681,6 +685,12 @@ app.MapGet("/api/docker", async (DockerMonitor docker, CancellationToken ct) =>
     Results.Json(new { snapshot = await docker.SnapshotAsync(ct), control = docker.ControlAllowed() }));
 app.MapPost("/api/docker/{id}/{action}", async (string id, string action, DockerMonitor docker) =>
     await docker.ActAsync(id, action) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+
+// Ambient Weather station: the current conditions for the weather widgets (the keys stay on this computer)
+app.MapGet("/api/weather/station", async (AmbientWeather station, CancellationToken ct) => Results.Json(await station.SnapshotAsync(ct)));
+// Settings › General › Weather › Test station (local only: not on the Wi-Fi allow-list)
+app.MapPost("/api/weather/station/test", async (AmbientWeatherConfig body, AmbientWeather station, CancellationToken ct) =>
+    Results.Json(new { result = await station.TestAsync(body, ct) }));
 
 // Home Assistant (widget): states of the entities the widgets list, and switching those a widget allows.
 app.MapGet("/api/ha/states", async (string? ids, HomeAssistant ha) =>
