@@ -38,6 +38,8 @@ public sealed class AgentConfig
     public List<PhoneConfig> Phones { get; set; } = [];
     /// <summary>iCalendar feeds for the Agenda widget; the URLs are secrets and never go to the phone.</summary>
     public List<CalendarSource> Calendars { get; set; } = [];
+    /// <summary>The Mac's own calendars (Calendar.app accounts) for the Agenda widget, and which of them are off.</summary>
+    public MacCalendarsConfig MacCalendars { get; set; } = new();
     /// <summary>RSS and Atom feeds for the Feeds widget; like the calendars, the addresses never go to the phone.</summary>
     public List<FeedSource> Feeds { get; set; } = [];
     /// <summary>The Photo frame widget's folder; like the feeds, it never goes to the phone.</summary>
@@ -603,6 +605,14 @@ public sealed class FeedSource
     public string Category { get; set; } = "";
 }
 
+public sealed class MacCalendarsConfig
+{
+    /// <summary>Read this Mac's calendars (needs PhoneBoxCalendar.app next to the agent and calendar access).</summary>
+    public bool Enabled { get; set; } = true;
+    /// <summary>Ids of the calendars turned off; calendars added later show until they are turned off.</summary>
+    public List<string> Off { get; set; } = [];
+}
+
 public sealed class CalendarSource
 {
     public string Name { get; set; } = "";
@@ -993,6 +1003,8 @@ public sealed partial class ConfigStore(string path)
         }
         c.Calendars = (c.Calendars ?? []).Where(x => x is not null).Take(20).ToList();
         foreach (var cal in c.Calendars) { cal.Name = cal.Name?.Trim() ?? ""; cal.Url = cal.Url?.Trim() ?? ""; }
+        c.MacCalendars ??= new();
+        c.MacCalendars.Off = (c.MacCalendars.Off ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct().Take(1000).ToList();
         c.Feeds = (c.Feeds ?? []).Where(x => x is not null).Take(30).ToList();
         c.Photos ??= new();
         c.Photos.Folder = (c.Photos.Folder ?? "").Trim() is { Length: > 1024 } longFolder ? longFolder[..1024] : (c.Photos.Folder ?? "").Trim();

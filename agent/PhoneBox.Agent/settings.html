@@ -184,6 +184,10 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 .console-row textarea { font-family: ui-monospace, Consolas, monospace; }
 .console-dial { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .cdir-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.maccal-acct { display: flex; align-items: center; gap: 8px; margin: 12px 0 6px; }
+.maccal-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 8px; }
+.maccal-list .check { margin: 0; min-width: 0; }
+.maccal-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .cal-row input[type=color] { width: 44px; height: 34px; padding: 2px; }
 @media (max-width: 700px) { .cal-row { grid-template-columns: 1fr 44px auto; } .feed-row { grid-template-columns: 1fr 1fr auto; } .cam-row { grid-template-columns: 1fr 80px 80px auto; } .cal-row .cal-url { grid-column: 1 / -1; grid-row: 2; } }
 
@@ -619,6 +623,11 @@ nav a.on::before { color: var(--accent); }
         <p class="hint" style="margin:0 0 12px" data-i18n-html="s.cal.hint">For the <b>Agenda</b> widget and calendar rules. Paste an iCalendar (ICS) address:
           Google Calendar › Settings › your calendar › <i>Secret address in iCal format</i>; Outlook › Settings › Calendar › Shared calendars ›
           <i>Publish a calendar</i> (ICS link); iCloud › share as a public calendar (<code>webcal://</code> works). The addresses stay on this computer.</p>
+        <div id="macCalBox" hidden>
+          <h4 style="margin:4px 0 6px" id="macCalTitle"></h4>
+          <div id="macCal"></div>
+          <h4 style="margin:14px 0 6px" id="macCalFeeds"></h4>
+        </div>
         <div id="calList"></div>
         <button class="btn sm" id="calAdd" data-i18n="s.calendars.add">＋ Add a calendar</button>
       </div>
@@ -2539,6 +2548,67 @@ function renderCalendars() {
       oninput: (e) => { c.url = e.target.value.trim(); changed(); } }),
     h('input', { type: 'color', value: c.color || CAL_COLORS[i % CAL_COLORS.length], title: 'Colour', oninput: (e) => { c.color = e.target.value; changed(); } }),
     h('button', { class: 'btn sm danger', onclick: () => { cfg.calendars.splice(i, 1); renderCalendars(); changed(); } }, t('s.js.remove')))));
+  renderMacCalendars();
+}
+
+// This Mac's calendars (Calendar.app accounts), read by PhoneBoxCalendar.app next to the agent. Each one can be
+// turned off; the ids of those that are off are saved, so a calendar added later shows until it is turned off.
+let macCal = null, macCalBusy = false;
+async function loadMacCalendars(ask) {
+  if (macCalBusy) return;
+  macCalBusy = true; renderMacCalendars();
+  try {
+    const r = ask === undefined ? await fetch('/api/mac-calendars') : await fetch('/api/mac-calendars/read?ask=' + (ask ? 'true' : 'false'), { method: 'POST' });
+    macCal = await r.json();
+  } catch { macCal = { status: 'error', error: tc('The agent did not answer'), calendars: [], events: 0 }; }
+  macCalBusy = false; renderMacCalendars();
+}
+function renderMacCalendars() {
+  const box = $('macCalBox');
+  if (!box) return;
+  box.hidden = osName !== 'macos';
+  if (box.hidden) return;
+  $('macCalTitle').textContent = tc('Calendars on this Mac');
+  $('macCalFeeds').textContent = tc('Calendar feeds (ICS links)');
+  cfg.macCalendars ??= { enabled: true, off: [] };
+  const mc = cfg.macCalendars;
+  mc.off ??= [];
+  const off = new Set(mc.off);
+  const save = () => { mc.off = [...off]; changed(); };
+  const st = macCal?.status;
+  const kids = [h('label', { class: 'check' },
+    h('input', { type: 'checkbox', checked: mc.enabled !== false, onchange: (e) => { mc.enabled = e.target.checked; changed(); renderMacCalendars(); } }),
+    tc('Show the calendars of this Mac (iCloud, Outlook / Microsoft 365, Google… as in the Calendar app)'))];
+  if (mc.enabled !== false) {
+    const denied = tc('Calendar access is off: System Settings › Privacy & Security › Calendars › PhoneBox Calendar › Full Access, then Read again.');
+    const msg = macCalBusy ? tc('Reading the calendars… If macOS asks, click Allow.') : !macCal ? '' : ({
+      missing: tc('The calendar reader is not installed yet: run ios/install-agent.sh from the phonebox-ipad repo on this Mac.'),
+      notDetermined: tc('PhoneBox needs your permission to read the calendars.'),
+      denied, writeOnly: denied,
+      restricted: tc('Calendar access is blocked on this Mac (Screen Time or a profile).'),
+      authorized: tcv('{n} calendars, {e} events in the next two weeks.', { n: macCal.calendars.length, e: macCal.events }),
+    })[st] ?? tc('Could not read the calendars:') + ' ' + (macCal.error || st);
+    kids.push(h('div', { class: 'row', style: { gap: '8px', margin: '8px 0' } },
+      st === 'notDetermined' ? h('button', { class: 'btn sm primary', disabled: macCalBusy, onclick: () => loadMacCalendars(true) }, tc('Allow access…')) : null,
+      st && st !== 'missing' && st !== 'notDetermined' ? h('button', { class: 'btn sm', disabled: macCalBusy, onclick: () => loadMacCalendars(false) }, tc('Read again')) : null,
+      h('span', { class: 'hint' }, msg)));
+    if (st === 'authorized') {
+      const groups = new Map();
+      for (const c of macCal.calendars) { if (!groups.has(c.account)) groups.set(c.account, []); groups.get(c.account).push(c); }
+      const setAll = (list, on) => { for (const c of list) { if (on) off.delete(c.id); else off.add(c.id); } save(); renderMacCalendars(); };
+      for (const [account, list] of groups) {
+        const shown = list.filter((c) => !off.has(c.id)).length;
+        kids.push(h('div', { class: 'maccal-acct' }, h('b', {}, account || tc('On this Mac')), h('span', { class: 'hint' }, `${shown}/${list.length}`),
+          h('button', { class: 'btn sm', onclick: () => setAll(list, true) }, tc('All')),
+          h('button', { class: 'btn sm', onclick: () => setAll(list, false) }, tc('None'))));
+        kids.push(h('div', { class: 'maccal-list' }, ...list.map((c) => h('label', { class: 'check', title: c.title },
+          h('input', { type: 'checkbox', checked: !off.has(c.id), onchange: (e) => { if (e.target.checked) off.delete(c.id); else off.add(c.id); save(); renderMacCalendars(); } }),
+          h('span', { class: 'maccal-dot', style: { background: c.color } }), c.title))));
+      }
+    }
+    kids.push(h('p', { class: 'hint', style: { margin: '10px 0 0' } }, tc('Outlook calendars show here once your Microsoft 365 or Exchange account is on this Mac: System Settings › Internet Accounts › Microsoft Exchange, with Calendars on (the new Outlook app keeps its calendars to itself). A calendar turned off here is hidden in every Agenda and Next up widget once you save.')));
+  }
+  $('macCal').replaceChildren(...kids);
 }
 $('installApp').onclick = async () => {
   $('installApp').disabled = true;
@@ -2972,7 +3042,7 @@ const RULE_PRESETS = [
 let activeRules = [];
 
 function renderRules() {
-  cfg.rules ??= []; cfg.calendars ??= []; cfg.feeds ??= []; cfg.cameras ??= { ffmpeg: '', sources: [] }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.console ??= { profiles: [] }; cfg.phones ??= []; cfg.homeAssistant ??= {}; cfg.obs ??= { enabled: false, url: 'ws://127.0.0.1:4455' }; cfg.phoneMic ??= { enabled: false, source: 'mic-camcorder', endpoint: 'CABLE Input', latencyMs: 50, maxBufferMs: 150, gain: 1, serverPath: null, startMuted: false }; cfg.discord ??= { enabled: false }; cfg.steam ??= { enabled: false };
+  cfg.rules ??= []; cfg.calendars ??= []; cfg.macCalendars ??= { enabled: true, off: [] }; cfg.feeds ??= []; cfg.cameras ??= { ffmpeg: '', sources: [] }; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.console ??= { profiles: [] }; cfg.phones ??= []; cfg.homeAssistant ??= {}; cfg.obs ??= { enabled: false, url: 'ws://127.0.0.1:4455' }; cfg.phoneMic ??= { enabled: false, source: 'mic-camcorder', endpoint: 'CABLE Input', latencyMs: 50, maxBufferMs: 150, gain: 1, serverPath: null, startMuted: false }; cfg.discord ??= { enabled: false }; cfg.steam ??= { enabled: false };
   $('rulePresets').replaceChildren(...RULE_PRESETS.map(([label, make]) => h('button', { class: 'btn', onclick: () => {
     cfg.rules.push({ id: '', enabled: true, ...make() });
     renderRules(); changed();
@@ -4000,6 +4070,7 @@ async function loadInfo() {
     pill.className = 'pill' + (i.connected ? ' on' : '');
     pill.querySelector('span').textContent = i.connected ? t('s.conn.connected') + (i.via ? ' · ' + i.via : '') : t('s.conn.notConnected');
     osName = i.os || 'windows';
+    if (osName === 'macos' && !macCal && !macCalBusy) loadMacCalendars();
     if (window.PhoneBoxI18n?.setHostOs?.(osName)) relocalize();
     $('lhmHelp').hidden = osName !== 'windows';
     const lhm = i.sensors?.lhm;

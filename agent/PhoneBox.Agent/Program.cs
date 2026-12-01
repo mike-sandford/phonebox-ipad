@@ -642,6 +642,12 @@ object State(IServiceProvider sp, long? ev)
 
 // Upcoming calendar events (Agenda widget); the feed URLs stay here.
 app.MapGet("/api/calendar", (CalendarMonitor cal) => Results.Json(cal.Snapshot()));
+// Settings › General › Calendars › Calendars on this Mac (local only: not on the Wi-Fi allow-list). GET: the last read;
+// POST with ask=true shows macOS's calendar permission prompt if it has not been answered yet, then reads again.
+app.MapGet("/api/mac-calendars", async (CalendarMonitor cal, CancellationToken ct) => Results.Json(MacCalendarsView(await cal.MacStatus(ct))));
+app.MapPost("/api/mac-calendars/read", async (string? ask, CalendarMonitor cal, CancellationToken ct) =>
+    Results.Json(MacCalendarsView(await cal.MacReadNow(ask is "true" or "1", ct))));
+static object MacCalendarsView(MacCalendarRead r) => new { supported = MacCalendars.Supported, r.Status, r.Calendars, r.Error, r.Updated, events = r.Events.Count };
 
 // Headlines for the Feeds widget; the feed and article addresses stay here, the phone opens an article by its id.
 app.MapGet("/api/feeds", (FeedMonitor feeds) =>

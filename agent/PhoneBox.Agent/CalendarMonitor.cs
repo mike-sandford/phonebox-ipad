@@ -30,22 +30,55 @@ public sealed class CalendarMonitor(ConfigStore config, ILogger<CalendarMonitor>
         var wakes = Wake.Count;
         while (!ct.IsCancellationRequested)
         {
-            var sources = config.Get().Calendars.Where(c => !string.IsNullOrWhiteSpace(c.Url)).ToList();
-            var key = string.Join("|", sources.Select(s => s.Url + s.Name + s.Color));
+            var c = config.Get();
+            var sources = c.Calendars.Where(x => !string.IsNullOrWhiteSpace(x.Url)).ToList();
+            var key = string.Join("|", sources.Select(s => s.Url + s.Name + s.Color)) + "|mac:" + c.MacCalendars.Enabled + string.Join(",", c.MacCalendars.Off);
+            var macOnly = Interlocked.Exchange(ref _macChanged, 0) == 1;
             // every 10 minutes, right after the calendars change, and on /api/refresh
-            if (key != _sourcesKey || DateTime.UtcNow >= next || Wake.Count != wakes)
+            if (key != _sourcesKey || DateTime.UtcNow >= next || Wake.Count != wakes || macOnly)
             {
+                var full = key != _sourcesKey || DateTime.UtcNow >= next || Wake.Count != wakes;
                 _sourcesKey = key;
                 wakes = Wake.Count;
-                await Refresh(sources, ct);
-                next = DateTime.UtcNow.AddMinutes(10);
+                if (full && MacCalendars.Supported && c.MacCalendars.Enabled) _mac = await MacCalendars.ReadAsync(DaysAhead + 1, false, ct);
+                if (full)
+                {
+                    await Refresh(sources, ct);
+                    next = DateTime.UtcNow.AddMinutes(10);
+                }
+                else Compose(sources.Count > 0);
             }
             await Wake.Delay(TimeSpan.FromSeconds(3), ct);
         }
     }
 
+    // ---- this Mac's calendars (PhoneBoxCalendar.app, see MacCalendars)
+    private volatile MacCalendarRead? _mac;
+    private int _macChanged;
+
+    /// <summary>The settings page's view of this Mac's calendars: the last read (reading now if there is none yet).</summary>
+    public async Task<MacCalendarRead> MacStatus(CancellationToken ct)
+    {
+        if (_mac is { } m) return m;
+        return _mac = await MacCalendars.ReadAsync(DaysAhead + 1, false, ct);
+    }
+
+    /// <summary>Settings › Calendars › Allow access / Read again: reads now, showing macOS's permission prompt if it
+    /// has not been answered yet, and puts the events on the phone without waiting for the next round.</summary>
+    public async Task<MacCalendarRead> MacReadNow(bool ask, CancellationToken ct)
+    {
+        var read = await MacCalendars.ReadAsync(DaysAhead + 1, ask, ct);
+        _mac = read;
+        Interlocked.Exchange(ref _macChanged, 1);
+        return read;
+    }
+
     private readonly Dictionary<string, List<CalendarEvent>> _lastGood = [];
 
+    private List<CalendarEvent> _feedEvents = [];
+    private List<string> _feedErrors = [];
+
+    /// <summary>Fetches the ICS feeds, then puts them together with this Mac's calendars.</summary>
     private async Task Refresh(List<CalendarSource> sources, CancellationToken ct)
     {
         var events = new List<CalendarEvent>();
@@ -72,8 +105,33 @@ public sealed class CalendarMonitor(ConfigStore config, ILogger<CalendarMonitor>
             }
         }
         foreach (var gone in _lastGood.Keys.Except(sources.Select(s => s.Url)).ToList()) _lastGood.Remove(gone);
-        _snap = new(events.OrderBy(e => e.Start).ThenBy(e => e.Title).ToList(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), errors);
+        _feedEvents = events;
+        _feedErrors = errors;
         if (sources.Count > 0) log.LogInformation("calendars: {Count} events{Errors}", events.Count, errors.Count > 0 ? "; " + string.Join("; ", errors) : "");
+        Compose(sources.Count > 0);
+    }
+
+    /// <summary>The phone's snapshot: the feeds' last events and those of the Mac's calendars that are on.</summary>
+    private void Compose(bool anyFeed)
+    {
+        var all = new List<CalendarEvent>(_feedEvents);
+        var allErrors = new List<string>(_feedErrors);
+        var mac = config.Get().MacCalendars;
+        var macOn = MacCalendars.Supported && mac.Enabled && _mac is { } read && read.Status != "missing";
+        if (macOn && _mac is { } m)
+        {
+            if (m.Status == "authorized") all.AddRange(MacCalendars.Events(m, mac.Off.ToHashSet()));
+            else allErrors.Add("Calendars on this Mac: " + (m.Status switch
+            {
+                "notDetermined" => "allow access in the agent's Settings › General › Calendars",
+                "denied" or "writeOnly" => "access is off (System Settings › Privacy & Security › Calendars › PhoneBox Calendar)",
+                "restricted" => "access is blocked on this Mac",
+                _ => m.Error ?? m.Status,
+            }));
+        }
+        // with nothing set up the phone says how to add a calendar instead of "nothing in the next days"
+        var anySource = anyFeed || macOn;
+        _snap = new(all.OrderBy(e => e.Start).ThenBy(e => e.Title).ToList(), anySource ? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() : 0, allErrors);
     }
 
     /// <summary>The event happening now (not all-day), if any, optionally only those whose title contains one of the names.</summary>
