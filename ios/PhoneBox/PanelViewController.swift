@@ -213,14 +213,14 @@ final class PanelViewController: UIViewController, WKScriptMessageHandler, WKNav
 
     private func openWhiteboard(id: String, title: String) {
         guard presentedViewController == nil else { return }
-        let board = WhiteboardViewController(id: id, title: title, store: whiteboards)
+        let board = WhiteboardViewController(widget: id, title: title, store: whiteboards)
         board.onClose = { [weak self] in self?.pushWhiteboard(id) }
         present(board, animated: true)
     }
 
     /// Sends the widget a picture of its board (`window.onWhiteboard(id, dataURL)`, "" when empty).
     private func pushWhiteboard(_ id: String) {
-        let picture = whiteboards.preview(id, board: view.bounds.size)
+        let picture = whiteboards.preview(widget: id, board: view.bounds.size)
         callPanel("window.onWhiteboard && window.onWhiteboard(\(Bridge.jsString(id)), \(Bridge.jsString(picture)))")
     }
 
