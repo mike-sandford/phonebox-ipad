@@ -34,6 +34,12 @@ Debugging the panel: Safari on the Mac › Develop › (the iPad) › PhoneBox (
 * **Dictation** uses Apple's speech recognition. The first tap asks for Speech Recognition and the microphone; if you
   refused, turn them on in Settings › Apps › PhoneBox. "On this device only" works where the iPad's language supports
   it (otherwise the widget says so).
+* **Whiteboard** (widget, Personal): tap it to open a full-screen board and draw with the Apple Pencil (the tool
+  picker has pens, highlighter, eraser, lasso, ruler and colours; a finger draws too unless Settings › Apple Pencil ›
+  Only Draw with Apple Pencil is on). **Save to Notes** opens the share sheet: pick Notes, choose a new note or an
+  existing one, and Save; iCloud brings it to Notes on the Mac. An app cannot write into Notes by itself, so the share
+  sheet is the way in. The drawing is kept on the iPad (one per widget) until you clear it, and the widget shows a
+  picture of it. Standby closes an open board (nothing is lost). Each widget's optional Title heads the note.
 * The screen stays on while the panel is in front. For a kiosk, supervise the iPad with Apple Configurator and turn on
   Single App Mode (supervising erases the iPad), or use Guided Access (Settings › Accessibility) without supervising.
 
@@ -49,6 +55,7 @@ Done (built and running on an iPad 7th generation):
   (none), trackpad (WebSocket to the agent, HTTP while it opens), setLanguage.
 * Full screen, no status bar, home indicator hidden, screen kept on.
 * Standby, Dictation, app icon (the Android icon).
+* Whiteboard (Apple Pencil, Save to Notes): written, not yet built on the iPad.
 * iPad page templates (12 × 10) in the agent's New page dialog.
 
 Left out:
