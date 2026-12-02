@@ -23,6 +23,7 @@ final class PanelViewController: UIViewController, WKScriptMessageHandler, WKNav
     private let pairingBanner = UIButton(type: .system)
     private lazy var dictation = Dictation { [weak self] js in self?.callPanel(js) }
     private lazy var standby = Standby { [weak self] in self?.link.store.active != nil }
+    private let whiteboards = WhiteboardStore()
 
     private let defaults = UserDefaults.standard
 
@@ -65,6 +66,8 @@ final class PanelViewController: UIViewController, WKScriptMessageHandler, WKNav
 
         setUpPairingBanner()
         standby.attach(to: view) // above the panel and the banner
+        // the board sits above the cover, so standby closes it (the drawing is saved) and the screen goes dark
+        standby.onSleep = { [weak self] in (self?.presentedViewController as? WhiteboardViewController)?.close() }
         // three fingers held for a second: the app's own menu (pair, computers, reload) in a kiosk with no other chrome
         let menu = UILongPressGestureRecognizer(target: self, action: #selector(showAppMenu(_:)))
         menu.numberOfTouchesRequired = 3
@@ -196,9 +199,29 @@ final class PanelViewController: UIViewController, WKScriptMessageHandler, WKNav
             let n = args.dropFirst().map { ($0 as? NSNumber)?.doubleValue ?? 0 }
             let sender = trackpad
             Task { await sender.send(type: type, dx: n[0], dy: n[1], delta: n[2]) }
+        case "whiteboard":
+            guard let id = args.first as? String, !id.isEmpty else { return }
+            openWhiteboard(id: id, title: (args.dropFirst().first as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Whiteboard")
+        case "whiteboardPreview":
+            if let id = args.first as? String, !id.isEmpty { pushWhiteboard(id) }
         default:
             break
         }
+    }
+
+    // MARK: - whiteboard
+
+    private func openWhiteboard(id: String, title: String) {
+        guard presentedViewController == nil else { return }
+        let board = WhiteboardViewController(widget: id, title: title, store: whiteboards)
+        board.onClose = { [weak self] in self?.pushWhiteboard(id) }
+        present(board, animated: true)
+    }
+
+    /// Sends the widget a picture of its board (`window.onWhiteboard(id, dataURL)`, "" when empty).
+    private func pushWhiteboard(_ id: String) {
+        let picture = whiteboards.preview(widget: id, board: view.bounds.size)
+        callPanel("window.onWhiteboard && window.onWhiteboard(\(Bridge.jsString(id)), \(Bridge.jsString(picture)))")
     }
 
     private static func mask(for mode: String) -> UIInterfaceOrientationMask {

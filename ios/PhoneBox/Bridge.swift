@@ -51,7 +51,10 @@ enum Bridge {
             cancelListening: function (k, id) { if (k === key) post('cancelListening', [Number(id) || 0]); },
             trackpad: function (k, type, dx, dy, delta) {
               if (k === key) post('trackpad', [String(type), Number(dx) || 0, Number(dy) || 0, Number(delta) || 0]);
-            }
+            },
+            // Whiteboard widget: open the Apple Pencil board, or ask for a picture of it (window.onWhiteboard)
+            whiteboard: function (k, id, title) { if (k === key) post('whiteboard', [String(id), String(title || '')]); },
+            whiteboardPreview: function (k, id) { if (k === key) post('whiteboardPreview', [String(id)]); }
           };
         })();
         """

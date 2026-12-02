@@ -135,11 +135,12 @@ post to a `WKScriptMessageHandler`. The handler also checks `message.frameInfo.i
 | `version()` | versionName | `CFBundleShortVersionString` |
 | `canListen/listen/stopListening/cancelListening` | Android speech | `SFSpeechRecognizer`; the shim numbers the sessions so `listen` can answer at once; 2 s of quiet after speech ends a session |
 | `trackpad(type,dx,dy,delta)` | WebSocket, else coalesced POST | the same: `wss://…/api/trackpad` (pinned, with the key) while open, else coalesced `POST /api/trackpad` JSON |
+| `whiteboard(id,title)` / `whiteboardPreview(id)` | (none: the widget says it needs the iPad app) | full-screen PencilKit board per widget id, saved in Application Support/Whiteboards; Save to Notes = share sheet; the picture comes back through `onWhiteboard(id, dataURL)` |
 | `canWake()` / `wakePc(id)` | Wake-on-LAN broadcast | `false` (UDP broadcast needs Apple's multicast entitlement) |
 
 Callbacks the panel defines and the host may call: `onAgentStream`, `onAppPause`, `onAndroidKey('prev'|'next')`
 (hardware keyboard arrows also work in the page itself), `onAndroidBack()`, `onAndroidSensor(kind, value)`,
-`onAndroidSpeech(kind, text, id)`.
+`onAndroidSpeech(kind, text, id)`, `onWhiteboard(id, dataURL)` (iPad only).
 
 ## 5. Known panel quirks on a non-Android host
 

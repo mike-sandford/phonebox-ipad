@@ -37,6 +37,8 @@ final class Standby: NSObject {
     /// Whether there is a paired computer at all: without one the "not paired" banner must stay visible.
     private let isPaired: () -> Bool
     private let defaults = UserDefaults.standard
+    /// Called as the screen goes dark (the panel closes anything shown above the cover).
+    var onSleep: (() -> Void)?
 
     init(isPaired: @escaping () -> Bool) {
         self.isPaired = isPaired
@@ -150,6 +152,7 @@ final class Standby: NSObject {
         screen.brightness = 0
         host?.bringSubviewToFront(cover)
         cover.isHidden = false
+        onSleep?()
     }
 
     private func wake() {

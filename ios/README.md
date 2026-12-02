@@ -34,6 +34,16 @@ Debugging the panel: Safari on the Mac › Develop › (the iPad) › PhoneBox (
 * **Dictation** uses Apple's speech recognition. The first tap asks for Speech Recognition and the microphone; if you
   refused, turn them on in Settings › Apps › PhoneBox. "On this device only" works where the iPad's language supports
   it (otherwise the widget says so).
+* **Whiteboard** (widget, Personal): tap it to open a full-screen board. Draw with the Apple Pencil (Apple's tool
+  picker: pens, highlighter, eraser, lasso, ruler, colours). A finger draws too until a Pencil has been used in the
+  last two weeks (or while Settings › Apple Pencil › Only Draw with Apple Pencil is on); after that only the Pencil
+  draws, so a resting hand leaves no marks. The **keyboard** button opens and closes a notes card for typed notes.
+  **Save to Notes** opens the share sheet: pick Notes, choose a new note or an existing one, and Save; the note gets
+  the title and time, the typed notes and the drawing, and iCloud brings it to Notes on the Mac (an app cannot write
+  into Notes by itself, so the share sheet is the way in). The board stays as it is after saving. **Boards** lists
+  every kept whiteboard (newest first, with a picture; swipe to delete) to open an earlier one; **New** starts a
+  clean board and keeps the old one in the list. Everything stays on the iPad; the widget shows a picture of the board
+  it has open. Standby closes an open board (nothing is lost).
 * The screen stays on while the panel is in front. For a kiosk, supervise the iPad with Apple Configurator and turn on
   Single App Mode (supervising erases the iPad), or use Guided Access (Settings › Accessibility) without supervising.
 
@@ -49,6 +59,7 @@ Done (built and running on an iPad 7th generation):
   (none), trackpad (WebSocket to the agent, HTTP while it opens), setLanguage.
 * Full screen, no status bar, home indicator hidden, screen kept on.
 * Standby, Dictation, app icon (the Android icon).
+* Whiteboard (Apple Pencil, Save to Notes): written, not yet built on the iPad.
 * iPad page templates (12 × 10) in the agent's New page dialog.
 
 Left out:

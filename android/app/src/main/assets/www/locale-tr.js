@@ -636,6 +636,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Device labels (name = label, one per line)": "Cihazın etiketleri (ad = etiket, satır başına bir)",
       "Device volume": "Cihazın sesi",
       "Dictation": "Diktat",
+      "Whiteboard": "Beyaz tahta",
+      "Draw with Apple Pencil on the iPad, then save the drawing to Apple Notes. Needs the PhoneBox iPad app.": "iPad'de Apple Pencil ile çizin, sonra çizimi Apple Notlar'a kaydedin. PhoneBox iPad uygulaması gerekir.",
       "Synced lyrics": "Senkron şarkı sözleri",
       "The words of the song playing on the computer, the line being sung lit as it plays. With the lookup on, the agent asks LRCLIB (free, no account) for them.": "Bilgisayarda çalan şarkının sözleri; söylenen satır çalarken vurgulanır. Arama açıkken ajan sözleri LRCLIB’den ister (ücretsiz, hesap gerekmez).",
       "Look up lyrics on LRCLIB (sends the track's title, artist, album and length)": "Sözleri LRCLIB’de ara (parçanın başlığını, sanatçısını, albümünü ve süresini gönderir)",
