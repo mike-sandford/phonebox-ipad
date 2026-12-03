@@ -11,13 +11,17 @@ using NAudio.Wave;
 namespace PhoneBox.Agent;
 
 /// <summary>
-/// Live audio spectrum of what the computer is playing, for the "Spectrum bars" widget. Windows only (WASAPI loopback
-/// of the default output device). Capture runs only while a panel shows the widget: every <see cref="Want"/> keeps it
-/// going for a few seconds, and only when an enabled page has the widget. The audio never leaves this class; the phone
-/// gets 48 band levels per frame. Elsewhere it stays inactive.
+/// Live audio spectrum of what the computer is playing, for the "Spectrum bars" widget. On Windows from WASAPI loopback
+/// of the default output device, on macOS 14.2 or later from a Core Audio system audio tap (Unix/SpectrumAnalyzer.Mac.cs).
+/// Capture runs only while a panel shows the widget: every <see cref="Want"/> keeps it going for a few seconds, and only
+/// when an enabled page has the widget. The audio never leaves this class; the phone gets 48 band levels per frame.
+/// Elsewhere (Linux) it stays inactive.
 /// </summary>
-public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyzer> log) : IDisposable
+public sealed partial class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyzer> log) : IDisposable
 {
+    /// <summary>The logger, for the other part of this class (a primary constructor's parameters are seen in this part only).</summary>
+    private ILogger Log => log;
+
     public const string WidgetType = "spectrum";
     /// <summary>Bands per frame; the widget merges them into its own number of bars.</summary>
     public const int Bands = 48;
@@ -334,9 +338,5 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
     }
 
     public void Dispose() => Stop();
-#else
-    private static bool Running => false;
-    private void Start() => log.LogDebug("spectrum: capturing the output device needs Windows");
-    public void Dispose() { }
 #endif
 }

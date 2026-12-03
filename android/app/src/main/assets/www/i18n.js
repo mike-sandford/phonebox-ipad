@@ -185,7 +185,7 @@
       'w.camera.busy': 'Too many cameras at once',
       'w.camera.save': 'Save this page to see the camera',
       'w.spectrum.waiting': 'Waiting for PC audio…',
-      'w.spectrum.unavailable': 'Can’t capture PC audio (Windows only)',
+      'w.spectrum.unavailable': 'Can’t capture PC audio (Windows, or a Mac on macOS 14.2+)',
       'w.spectrum.save': 'Save this page to see PC audio',
       's.photos.title': 'Photo frame',
       's.photos.hint': 'For the Photo frame widget: a folder of photos on this computer. A synced OneDrive, Dropbox or iCloud folder works too; photos that are only in the cloud are skipped. On Windows and macOS large photos are scaled down here before they go to the phone, and the path stays on this computer.',

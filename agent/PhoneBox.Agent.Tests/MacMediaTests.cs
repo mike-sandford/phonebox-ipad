@@ -320,4 +320,42 @@ public sealed class MacMediaTests
             try { await serving.WaitAsync(TimeSpan.FromSeconds(5)); } catch { }
         }
     }
+
+    [Fact]
+    public void AppleScriptLineFromMusicIsRead()
+    {
+        var (snap, art) = MediaMonitor.ParseAppleScriptLine("Music\tplaying\tSong\tArtist\tAlbum - Single\t12,5\t200.25\t");
+        Assert.NotNull(snap);
+        Assert.Equal("Music", snap!.App);
+        Assert.True(snap.Playing);
+        Assert.Equal(12500, snap.PosMs);
+        Assert.Equal(200250, snap.DurMs);
+        Assert.True(snap.CanSeek);
+        Assert.Equal("", art);
+    }
+
+    [Fact]
+    public void AppleScriptLineFromMusicWithItsEmptyArtTrimmedIsStillRead()
+    {
+        // osascript's output was trimmed, which took the tab before Music's empty art URL with it
+        var (snap, art) = MediaMonitor.ParseAppleScriptLine("Music\tplaying\tSong\tArtist\tAlbum\t1\t200");
+        Assert.Equal("Song", snap!.Title);
+        Assert.Equal("", art);
+    }
+
+    [Fact]
+    public void AppleScriptLineWithoutALengthCannotSeek()
+    {
+        var (snap, _) = MediaMonitor.ParseAppleScriptLine("Music\tpaused\tStation\t\t\t0\t0\t");
+        Assert.False(snap!.Playing);
+        Assert.Equal(0, snap.DurMs);
+        Assert.False(snap.CanSeek);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    [InlineData("Music\tplaying")]
+    [InlineData("Music\tplaying\t\tArtist\tAlbum\t1\t2\t")]
+    public void AppleScriptLineWithoutATrackIsNothing(string? line) => Assert.Null(MediaMonitor.ParseAppleScriptLine(line).Item1);
 }

@@ -44,6 +44,9 @@ if lsof -nP -iTCP:8765 -sTCP:LISTEN >/dev/null 2>&1; then
   echo "This build has a new signature, so macOS no longer trusts it for the trackpad and for typing (Dictation):"
   echo "in System Settings › Privacy & Security › Accessibility remove PhoneBoxAgent with –, add it again with +"
   echo "(⌘⇧G, paste: $app/PhoneBoxAgent), then run: launchctl kickstart -k $label"
+  echo
+  echo "Spectrum bars (macOS 14.2 or later): do the same under Privacy & Security › Screen & System Audio Recording ›"
+  echo "System Audio Recording Only, or the bars stay flat."
 else
   echo "The agent did not start. If System Settings › General › Login Items & Extensions lists PhoneBoxAgent under"
   echo "\"Allow in the Background\", turn it on, then run: launchctl kickstart -k $label"

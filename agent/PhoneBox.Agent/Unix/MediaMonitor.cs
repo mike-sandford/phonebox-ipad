@@ -397,28 +397,64 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
 
     private static (MediaSnapshot?, string) ReadMacAppleScript()
     {
+        // Both players are asked, and the one that is playing wins: Spotify left open on a paused song used to hide
+        // what Music was playing. With neither playing, a paused Spotify comes first, as before. A Music item without
+        // an album or a length (a radio station) is still read; its missing parts are left empty.
         const string script = """
+            set sp to ""
+            set mu to ""
             if application "Spotify" is running then
-              tell application "Spotify"
-                if player state is stopped then return ""
-                set t to current track
-                return "Spotify" & tab & (player state as string) & tab & (name of t) & tab & (artist of t) & tab & (album of t) & tab & (player position as string) & tab & ((duration of t) / 1000 as string) & tab & (artwork url of t)
-              end tell
-            else if application "Music" is running then
-              tell application "Music"
-                if player state is stopped then return ""
-                set t to current track
-                return "Music" & tab & (player state as string) & tab & (name of t) & tab & (artist of t) & tab & (album of t) & tab & (player position as string) & tab & ((duration of t) as string) & tab & ""
-              end tell
+              try
+                tell application "Spotify"
+                  if player state is not stopped then
+                    set t to current track
+                    set sp to "Spotify" & tab & (player state as string) & tab & (name of t) & tab & (artist of t) & tab & (album of t) & tab & (player position as string) & tab & ((duration of t) / 1000 as string) & tab & (artwork url of t)
+                  end if
+                end tell
+              end try
             end if
-            return ""
+            if application "Music" is running then
+              try
+                tell application "Music"
+                  if player state is not stopped then
+                    set t to current track
+                    set al to ""
+                    set du to "0"
+                    try
+                      set al to album of t
+                    end try
+                    try
+                      set du to (duration of t) as string
+                    end try
+                    set mu to "Music" & tab & (player state as string) & tab & (name of t) & tab & (artist of t) & tab & al & tab & (player position as string) & tab & du & tab & ""
+                  end if
+                end tell
+              end try
+            end if
+            return my pick(sp, mu)
+            on pick(sp, mu)
+              if sp contains (tab & "playing" & tab) then return sp
+              if mu contains (tab & "playing" & tab) then return mu
+              if sp is not "" then return sp
+              return mu
+            end pick
             """;
-        var line = Sh.Run("osascript", "-e", script)?.Trim();
+        // only the line end is cut: Music's line ends in an empty art URL, and trimming that tab away too used to leave
+        // seven fields, which were read as nothing playing (Music never showed up here)
+        var line = Sh.Run("osascript", "-e", script)?.TrimEnd('\r', '\n');
+        return ParseAppleScriptLine(line);
+    }
+
+    /// <summary>One line of the AppleScript fallback: app, state, title, artist, album, position (s), length (s), art URL.</summary>
+    internal static (MediaSnapshot?, string) ParseAppleScriptLine(string? line)
+    {
         if (string.IsNullOrEmpty(line)) return (null, "");
         var f = line.Split('\t');
-        if (f.Length < 8) return (null, "");
-        long Sec(string s) => double.TryParse(s.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? (long)(v * 1000) : 0;
-        return (new MediaSnapshot(f[0], f[2], f[3], f[4], f[1] == "playing", Sec(f[5]), Sec(f[6]), 0, true), f[7]);
+        // the art URL may be missing altogether (a trimmed trailing tab)
+        if (f.Length < 7 || f[2].Length == 0) return (null, "");
+        long Sec(string s) => double.TryParse(s.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && double.IsFinite(v) && v > 0 ? (long)(v * 1000) : 0;
+        var dur = Sec(f[6]);
+        return (new MediaSnapshot(f[0], f[2], f[3], f[4], f[1] == "playing", Sec(f[5]), dur, 0, dur > 0), f.Length > 7 ? f[7].Trim() : "");
     }
 
     private static HttpClient CreatePublicHttpClient()
